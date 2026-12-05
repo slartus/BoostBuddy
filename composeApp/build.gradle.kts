@@ -106,8 +106,8 @@ android {
         targetSdk = 34
 
         applicationId = "ru.slartus.boostbuddy"
-        versionCode = 93
-        versionName = "1.19.0"
+        versionCode = 94
+        versionName = "1.20.0"
     }
 
     signingConfigs {
