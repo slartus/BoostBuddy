@@ -17,7 +17,6 @@ internal class OldestPostsPaginator {
     suspend fun getPage(
         offset: String?,
         selection: Selection,
-        upperBound: Long? = null,
         request: suspend (Int, String?, Long?, Long?) -> RemotePostResponse,
     ): Posts {
         val from = selection.from
@@ -25,8 +24,7 @@ internal class OldestPostsPaginator {
         val maxDate = offset?.substringAfter(':')?.toLong() ?: run {
             val newest = request(1, null, from, to).data?.firstOrNull()
                 ?: return Posts(emptyList(), null)
-            val publishedAt = newest.publishTime?.takeIf { it > 0 } ?: checkNotNull(newest.createdAt)
-            upperBound?.let { maxOf(it, publishedAt) } ?: publishedAt
+            newest.publishTime?.takeIf { it > 0 } ?: checkNotNull(newest.createdAt)
         }
         var start = offset?.substringBefore(':')?.toLong() ?: from ?: 1L
         var end = minOf(start + WEEK_SECONDS - 1, maxDate)
@@ -103,7 +101,6 @@ internal class OldestPostsPaginator {
     }
 
     data class Selection(
-        val blogUrl: String? = null,
         val accessType: AccessType,
         val tagIds: Set<String>,
         val from: Long?,

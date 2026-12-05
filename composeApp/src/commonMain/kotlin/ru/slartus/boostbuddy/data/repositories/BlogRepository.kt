@@ -18,13 +18,10 @@ import ru.slartus.boostbuddy.data.repositories.models.mapToContentOrNull
 import ru.slartus.boostbuddy.data.repositories.models.mapToUserOrNull
 import ru.slartus.boostbuddy.data.repositories.models.mergeText
 import ru.slartus.boostbuddy.utils.fetchOrError
-import kotlin.time.Clock
 
 internal class BlogRepository(
     private val boostyApi: BoostyApi,
 ) {
-    private val oldestPosts = OldestPostsPaginator()
-
     suspend fun fetchPosts(
         url: String,
         filter: Filter,
@@ -34,46 +31,24 @@ internal class BlogRepository(
         replyLimit: Int = 0,
     ): Result<Posts> =
         fetchOrError {
-            val from = filter.period?.from?.now()?.epochSeconds
-            val to = filter.period?.to?.now()?.epochSeconds
-            val tags = filter.tags.map { it.id }
+            val response = boostyApi.blogPosts(
+                blog = url,
+                limit = limit,
+                offset = offset,
+                commentsLimit = commentsLimit,
+                replyLimit = replyLimit,
+                isOnlyAllowed = filter.accessType == AccessType.Allowed,
+                fromTimestamp = filter.period?.from?.now()?.epochSeconds,
+                toTimestamp = filter.period?.to?.now()?.epochSeconds,
+                tagsIds = filter.tags.map { it.id },
+                onlyBought = filter.accessType == AccessType.Bought,
+                order = "asc".takeIf { filter.feedOrder == FeedOrder.OldestFirst },
+            )
 
-            suspend fun request(pageLimit: Int, cursor: String?, start: Long?, end: Long?) =
-                boostyApi.blogPosts(
-                    blog = url,
-                    limit = pageLimit,
-                    offset = cursor,
-                    commentsLimit = commentsLimit,
-                    replyLimit = replyLimit,
-                    isOnlyAllowed = filter.accessType == AccessType.Allowed,
-                    fromTimestamp = start,
-                    toTimestamp = end,
-                    tagsIds = tags,
-                    onlyBought = filter.accessType == AccessType.Bought,
-                )
-
-            if (filter.feedOrder == FeedOrder.OldestFirst) {
-                val selection = OldestPostsPaginator.Selection(
-                    blogUrl = url,
-                    accessType = filter.accessType,
-                    tagIds = tags.toSet(),
-                    from = from,
-                    to = to,
-                )
-                // The first post can be pinned, so it cannot bound the channel history.
-                oldestPosts.getPage(
-                    offset = offset,
-                    selection = selection,
-                    upperBound = to ?: Clock.System.now().epochSeconds,
-                    request = ::request,
-                )
-            } else {
-                val response = request(limit, offset, from, to)
-                Posts(
-                    items = response.data.orEmpty().mapNotNull { it.mapToPostOrNull() },
-                    extra = response.extra?.mapToExtraOrNull(),
-                )
-            }
+            Posts(
+                items = response.data.orEmpty().mapNotNull { it.mapToPostOrNull() },
+                extra = response.extra?.mapToExtraOrNull(),
+            )
         }
 
     suspend fun searchPosts(

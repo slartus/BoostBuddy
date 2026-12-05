@@ -65,10 +65,12 @@ internal class BoostyApi(
         toTimestamp: Long?,
         tagsIds: List<String>?,
         onlyBought: Boolean?,
+        order: String? = null,
     ): RemotePostResponse = httpClient.get("v1/blog/$blog/post/") {
         parameter("limit", limit)
         parameter("comments_limit", commentsLimit)
         parameter("reply_limit", replyLimit)
+        order?.let { parameter("order", it) }
         if (offset != null)
             parameter("offset", "$offset")
         if (isOnlyAllowed != null)

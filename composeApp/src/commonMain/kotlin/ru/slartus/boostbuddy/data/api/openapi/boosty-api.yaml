@@ -922,6 +922,9 @@ paths:
         - { $ref: '#/components/parameters/CommentsLimit' }
         - { $ref: '#/components/parameters/ReplyLimit' }
         - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc] }
+        - in: query
           name: is_only_allowed
           schema: { type: boolean }
         - in: query
