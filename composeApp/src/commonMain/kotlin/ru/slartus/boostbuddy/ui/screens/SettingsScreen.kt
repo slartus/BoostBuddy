@@ -21,7 +21,7 @@ import ru.slartus.boostbuddy.ui.theme.LocalThemeIsDark
 internal fun SettingsScreen(component: SettingsComponent) {
     val state by component.viewStates.subscribeAsState()
     val platformConfiguration = LocalPlatformConfiguration.current
-    val isDarkState by LocalThemeIsDark.current
+    val isDarkState = LocalThemeIsDark.current
     BottomView("Настройки") {
         Column {
             CheckboxListItem(
