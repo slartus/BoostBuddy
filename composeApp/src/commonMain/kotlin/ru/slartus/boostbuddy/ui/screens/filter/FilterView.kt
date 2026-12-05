@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import kotlinx.collections.immutable.persistentListOf
 import ru.slartus.boostbuddy.components.filter.AccessType
+import ru.slartus.boostbuddy.components.filter.FeedOrder
 import ru.slartus.boostbuddy.components.filter.FilterComponent
 import ru.slartus.boostbuddy.components.filter.FilterViewState
 import ru.slartus.boostbuddy.ui.common.BottomView
@@ -85,7 +88,12 @@ private fun FilterContent(
         modifier = modifier,
         title = "Фильтр",
         trailingContent = {
-            if (!state.filter.isEmpty) {
+            val visibleFilter = if (component.showFeedOrder) {
+                state.filter
+            } else {
+                state.filter.copy(feedOrder = FeedOrder.NewestFirst)
+            }
+            if (!visibleFilter.isEmpty) {
                 TextButton(
                     onClick = component::onResetClick,
                     colors = ButtonDefaults.textButtonColors(
@@ -100,6 +108,23 @@ private fun FilterContent(
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState())
         ) {
+            if (component.showFeedOrder) {
+                IconTextListItem(
+                    text = "Сначала новые",
+                    icon = Icons.Default.ArrowDownward,
+                    selected = state.filter.feedOrder == FeedOrder.NewestFirst,
+                    onClick = { component.onFeedOrderChange(FeedOrder.NewestFirst) }
+                )
+                IconTextListItem(
+                    text = "Сначала старые",
+                    icon = Icons.Default.ArrowUpward,
+                    selected = state.filter.feedOrder == FeedOrder.OldestFirst,
+                    onClick = { component.onFeedOrderChange(FeedOrder.OldestFirst) }
+                )
+
+                DividerSection()
+            }
+
             AccessTypeSection(
                 currentAccessType = state.filter.accessType,
                 onAccessTypeChange = component::onAccessTypeChange

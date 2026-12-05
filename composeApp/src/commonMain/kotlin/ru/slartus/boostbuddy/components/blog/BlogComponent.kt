@@ -111,12 +111,14 @@ class BlogComponentImpl(
                         filter = viewState.filter,
                         onFilter = ::onFilter,
                         entryPoint = FilterScreenEntryPoint.Blog(blog),
+                        showFeedOrder = viewState.searchQuery.isEmpty(),
                     ),
                 )
             )
         }
 
     private fun onFilter(filter: Filter) {
+        if (viewState.filter == filter) return
         viewState = viewState.copy(
             filter = filter,
             extra = null,
@@ -297,7 +299,7 @@ class BlogComponentImpl(
     }
 
     override fun onSearchQueryChange(query: String) {
-        viewState = viewState.copy(searchQuery = query)
+        viewState = viewState.copy(searchQuery = query, extra = null)
         refresh()
     }
 

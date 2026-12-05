@@ -40,9 +40,11 @@ data class FilterViewState(
 data class Filter(
     val accessType: AccessType = AccessType.Allowed,
     val period: Period? = null,
-    val tags: List<Tag> = emptyList()
+    val tags: List<Tag> = emptyList(),
+    val feedOrder: FeedOrder = FeedOrder.NewestFirst
 ) {
-    val isEmpty: Boolean = accessType == AccessType.Allowed && period == null && tags.isEmpty()
+    val isEmpty: Boolean = accessType == AccessType.Allowed && period == null && tags.isEmpty() &&
+            feedOrder == FeedOrder.NewestFirst
 }
 
 @Serializable
@@ -50,6 +52,11 @@ data class Period(val from: Clock, val to: Clock)
 
 @Serializable
 data class Tag(val id: String, val title: String)
+
+enum class FeedOrder {
+    NewestFirst,
+    OldestFirst
+}
 
 enum class AccessType {
     All,

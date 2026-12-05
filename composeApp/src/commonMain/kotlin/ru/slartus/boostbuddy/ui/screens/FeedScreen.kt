@@ -44,7 +44,7 @@ internal fun FeedScreen(
                     PostsView(
                         items = state.items,
                         showBlogInfo = true,
-                        canLoadMore = state.hasMore,
+                        canLoadMore = state.hasMore && !state.isRefreshing,
                         onVideoItemClick = { post, data ->
                             component.onVideoItemClicked(
                                 post.post,

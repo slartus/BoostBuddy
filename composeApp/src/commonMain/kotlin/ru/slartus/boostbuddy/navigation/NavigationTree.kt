@@ -39,6 +39,7 @@ object NavigationTree {
 
     class Filter(
         val filter: ru.slartus.boostbuddy.components.filter.Filter,
+        val showFeedOrder: Boolean,
         val onFilter: (filter: ru.slartus.boostbuddy.components.filter.Filter) -> Unit,
     ) : Screen
 }

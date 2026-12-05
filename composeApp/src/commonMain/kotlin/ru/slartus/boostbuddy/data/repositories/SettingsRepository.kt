@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ru.slartus.boostbuddy.components.filter.FeedOrder
 import ru.slartus.boostbuddy.data.repositories.models.VideoQuality
 import ru.slartus.boostbuddy.data.repositories.models.VideoScaleMode
 import kotlin.random.Random
@@ -29,6 +30,16 @@ internal class SettingsRepository(
     private val coroutineScope: CoroutineScope,
 ) {
     private val locker = Mutex()
+
+    var feedOrder: FeedOrder
+        get() = if (settings.getBoolean(FEED_OLDEST_FIRST_KEY, false)) {
+            FeedOrder.OldestFirst
+        } else {
+            FeedOrder.NewestFirst
+        }
+        set(value) {
+            settings.putBoolean(FEED_OLDEST_FIRST_KEY, value == FeedOrder.OldestFirst)
+        }
 
     val tokenFlow: StateFlow<String?>
         get() = authSettings.getStringOrNullStateFlow(coroutineScope, ACCESS_TOKEN_KEY)
@@ -340,6 +351,8 @@ internal class SettingsRepository(
     }
 
     internal companion object {
+        private const val FEED_OLDEST_FIRST_KEY = "feed_oldest_first"
+
         fun migrateAuthSettings(legacy: Settings, target: Settings) {
             if (legacy === target) return
             AUTH_STRING_KEYS.forEach { key ->

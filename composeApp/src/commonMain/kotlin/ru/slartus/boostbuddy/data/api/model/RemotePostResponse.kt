@@ -23,7 +23,8 @@ internal data class RemotePostResponse(
         val teaser: List<ContentResponse>? = null,
         val count: PostCount? = null,
         val poll: Poll? = null,
-        val hasAccess: Boolean? = null
+        val hasAccess: Boolean? = null,
+        val publishTime: Long? = null
     )
 
     @Serializable

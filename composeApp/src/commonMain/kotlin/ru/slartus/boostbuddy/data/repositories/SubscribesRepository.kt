@@ -32,8 +32,8 @@ internal class SubscribesRepository(
                 commentsLimit = 0,
                 replyLimit = 0,
                 isOnlyAllowed = null,
-                fromDate = null,
-                toDate = null,
+                fromTimestamp = null,
+                toTimestamp = null,
                 tagsIds = null,
                 onlyBought = null,
             )

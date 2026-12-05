@@ -61,8 +61,8 @@ internal class BoostyApi(
         commentsLimit: Int,
         replyLimit: Int,
         isOnlyAllowed: Boolean?,
-        fromDate: Clock?,
-        toDate: Clock?,
+        fromTimestamp: Long?,
+        toTimestamp: Long?,
         tagsIds: List<String>?,
         onlyBought: Boolean?,
     ): RemotePostResponse = httpClient.get("v1/blog/$blog/post/") {
@@ -75,10 +75,10 @@ internal class BoostyApi(
             parameter("is_only_allowed", isOnlyAllowed)
         if (onlyBought != null)
             parameter("only_bought", onlyBought)
-        if (fromDate != null)
-            parameter("from_ts", fromDate.now().epochSeconds)
-        if (toDate != null)
-            parameter("to_ts", toDate.now().epochSeconds)
+        if (fromTimestamp != null)
+            parameter("from_ts", fromTimestamp)
+        if (toTimestamp != null)
+            parameter("to_ts", toTimestamp)
         if (!tagsIds.isNullOrEmpty()) {
             parameter("tags_ids", tagsIds.joinToString(","))
         }
@@ -128,8 +128,8 @@ internal class BoostyApi(
         replyLimit: Int,
         isOnlyAllowed: Boolean?,
         onlyBought: Boolean?,
-        fromDate: Clock?,
-        toDate: Clock?,
+        fromTimestamp: Long?,
+        toTimestamp: Long?,
         tagsIds: List<String>,
     ): RemoteFeedResponse = httpClient.get("v1/feed/post/") {
         parameter("limit", limit)
@@ -144,10 +144,10 @@ internal class BoostyApi(
             parameter("only_bought", onlyBought)
         if (tagsIds.isNotEmpty())
             parameter("tags_ids", tagsIds.joinToString(separator = ","))
-        if (fromDate != null)
-            parameter("from_ts", fromDate.now().epochSeconds)
-        if (toDate != null)
-            parameter("to_ts", toDate.now().epochSeconds)
+        if (fromTimestamp != null)
+            parameter("from_ts", fromTimestamp)
+        if (toTimestamp != null)
+            parameter("to_ts", toTimestamp)
     }.body()
 
     suspend fun feedSearch(
@@ -157,8 +157,8 @@ internal class BoostyApi(
         replyLimit: Int,
         isOnlyAllowed: Boolean?,
         onlyBought: Boolean?,
-        fromDate: Clock?,
-        toDate: Clock?,
+        fromTimestamp: Long?,
+        toTimestamp: Long?,
         tagsIds: List<String>,
         query: String,
     ): RemoteSearchResponse = httpClient.get("v1/search/feed/post/") {
@@ -174,10 +174,10 @@ internal class BoostyApi(
             parameter("only_bought", onlyBought)
         if (tagsIds.isNotEmpty())
             parameter("tags_ids", tagsIds.joinToString(separator = ","))
-        if (fromDate != null)
-            parameter("from_ts", fromDate.now().epochSeconds)
-        if (toDate != null)
-            parameter("to_ts", toDate.now().epochSeconds)
+        if (fromTimestamp != null)
+            parameter("from_ts", fromTimestamp)
+        if (toTimestamp != null)
+            parameter("to_ts", toTimestamp)
         parameter("search_query", query)
     }.body()
 

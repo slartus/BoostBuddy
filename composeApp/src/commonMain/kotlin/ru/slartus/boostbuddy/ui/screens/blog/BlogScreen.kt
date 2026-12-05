@@ -74,7 +74,7 @@ internal fun BlogScreen(component: BlogComponent) {
                         PostsView(
                             items = state.items,
                             showBlogInfo = false,
-                            canLoadMore = state.hasMore,
+                            canLoadMore = state.hasMore && !state.isRefreshing,
                             onVideoItemClick = { post, data ->
                                 component.onVideoItemClicked(
                                     post.post,

@@ -24,6 +24,9 @@ interface FilterComponent {
     val viewStates: Value<FilterViewState>
     val dialogSlot: Value<ChildSlot<*, DialogChild>>
 
+    val showFeedOrder: Boolean
+
+    fun onFeedOrderChange(order: FeedOrder)
     fun onAccessTypeChange(accessType: AccessType)
     fun onTagsClick()
     fun onDialogDismissed()
@@ -63,6 +66,12 @@ internal class FilterComponentImpl(
         childFactory = ::createDialogChild
     )
 
+    override val showFeedOrder = params.showFeedOrder
+
+    override fun onFeedOrderChange(order: FeedOrder) {
+        updateFilter { copy(feedOrder = order) }
+    }
+
     override fun onAccessTypeChange(accessType: AccessType) {
         updateFilter { copy(accessType = accessType) }
     }
@@ -88,7 +97,7 @@ internal class FilterComponentImpl(
     }
 
     override fun onResetClick() {
-        updateFilter { Filter() }
+        updateFilter { Filter(feedOrder = if (showFeedOrder) FeedOrder.NewestFirst else feedOrder) }
     }
 
     private fun createDialogChild(

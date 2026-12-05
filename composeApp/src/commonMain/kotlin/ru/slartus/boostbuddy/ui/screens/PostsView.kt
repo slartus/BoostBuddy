@@ -131,7 +131,7 @@ internal fun PostsView(
                     }
                 }
             }
-            LaunchedEffect(endOfListReached.value, items) {
+            LaunchedEffect(endOfListReached.value, items, canLoadMore) {
                 if (endOfListReached.value && canLoadMore && items.last() is FeedPostItem.PostItem) {
                     onScrolledToEnd()
                 }
@@ -168,7 +168,7 @@ internal fun PostView(
             TitleView(post.title)
         }
 
-        DateTimeView(post.createdAtString)
+        DateTimeView(post.publishedAtString)
         VerticalSpacer(16.dp)
 
         if (post.hasAccess || post.teaser.isEmpty()) {

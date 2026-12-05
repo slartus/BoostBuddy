@@ -80,9 +80,11 @@ internal class TopBarComponentImpl(
         }
     }
 
+    private var searchQuery = ""
+
     override fun onFilterClicked() {
         navigationRouter.navigateTo(
-            NavigationTree.Filter(filter) { newFilter ->
+            NavigationTree.Filter(filter, showFeedOrder = searchQuery.isEmpty()) { newFilter ->
                 filter = newFilter
                 onFilter(newFilter)
             }
@@ -90,6 +92,7 @@ internal class TopBarComponentImpl(
     }
 
     override fun onSearchQueryChange(query: String) {
+        searchQuery = query
         onSearchQuery(query)
     }
 

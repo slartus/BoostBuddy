@@ -31,9 +31,10 @@ data class Post(
     val user: User,
     val count: PostCount,
     val poll: Poll?,
-    val hasAccess: Boolean
+    val hasAccess: Boolean,
+    val publishedAt: Long = createdAt
 ) {
-    val createdAtString: String = dateTimeFromUnix(createdAt).toHumanString()
+    val publishedAtString: String get() = dateTimeFromUnix(publishedAt).toHumanString()
 }
 
 @Immutable

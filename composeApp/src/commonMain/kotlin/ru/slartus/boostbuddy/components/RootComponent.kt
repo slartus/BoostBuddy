@@ -257,7 +257,7 @@ class RootComponentImpl(
 
             is NavigationTree.Filter -> {
                 pendingFilterCallback = screen.onFilter
-                dialogNavigation.activate(DialogConfig.Filter(screen.filter))
+                dialogNavigation.activate(DialogConfig.Filter(screen.filter, screen.showFeedOrder))
             }
         }
     }
@@ -411,6 +411,7 @@ class RootComponentImpl(
                             filter = config.filter,
                             onFilter = callback ?: {},
                             entryPoint = FilterScreenEntryPoint.Feed,
+                            showFeedOrder = config.showFeedOrder,
                         ),
                     )
                 )
@@ -768,6 +769,7 @@ class RootComponentImpl(
         @Serializable
         data class Filter(
             val filter: ru.slartus.boostbuddy.components.filter.Filter,
+            val showFeedOrder: Boolean = false,
         ) : DialogConfig
     }
 }

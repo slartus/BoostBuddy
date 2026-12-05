@@ -4,6 +4,9 @@ import androidx.compose.runtime.Immutable
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.slartus.boostbuddy.components.BaseComponent
 import ru.slartus.boostbuddy.components.common.ProgressState
@@ -69,55 +72,60 @@ abstract class PostsFeedComponent<State : Any, Action>(
 
     protected open fun onIsRefreshingChanged(isRefreshing: Boolean) = Unit
 
-    private fun fetchData() {
-        onProgressStateChanged(ProgressState.Loading)
-        scope.launch {
-            val response = fetch(null)
-            if (response.isSuccess) {
-                val data = response.getOrNull()
-                val newItems = data?.items.orEmpty()
-                    .map { FeedPostItem.PostItem(it) }
-                    .toImmutableList()
-                onNewItems(items = newItems, extra = data?.extra)
-                onProgressStateChanged(ProgressState.Loaded)
-            } else {
-                onProgressStateChanged(
-                    ProgressState.Error(
-                        response.exceptionOrNull()?.messageOrThrow() ?: "Ошибка загрузки"
-                    )
-                )
-            }
+    private var loadJob: Job? = null
+
+    private fun fetchData(pullToRefresh: Boolean = false) {
+        loadJob?.cancel()
+        if (viewStateItems.lastOrNull() == FeedPostItem.LoadingItem) {
+            onNewItems(viewStateItems.dropLast(1).toImmutableList(), extra)
         }
-    }
-
-    private fun fetchData(offset: String?) {
-        onNewItems(viewStateItems.plusItem(FeedPostItem.LoadingItem))
-        scope.launch {
-            val response = fetch(offset = offset)
-            if (response.isSuccess) {
-                val data = response.getOrNull()
-                val newItems =
-                    viewStateItems
-                        .plusItems(data?.items.orEmpty().map { FeedPostItem.PostItem(it) })
-
-                onNewItems(newItems, data?.extra)
-                onProgressStateChanged(ProgressState.Loaded)
-            } else {
-                onNewItems(
-                    viewStateItems.plusItem(
-                        FeedPostItem.ErrorItem(
-                            response.exceptionOrNull()?.messageOrThrow() ?: "Ошибка загрузки"
-                        )
-                    ), extra
+        onIsRefreshingChanged(pullToRefresh)
+        if (!pullToRefresh) onProgressStateChanged(ProgressState.Loading)
+        loadJob = scope.launch {
+            try {
+                val response = fetch(null)
+                ensureActive()
+                response.fold(
+                    onSuccess = { data ->
+                        val items = data.items.map { FeedPostItem.PostItem(it) }.toImmutableList()
+                        onNewItems(items, data.extra)
+                        onProgressStateChanged(ProgressState.Loaded)
+                    },
+                    onFailure = {
+                        if (!pullToRefresh) {
+                            onProgressStateChanged(
+                                ProgressState.Error(it.messageOrThrow() ?: "Ошибка загрузки")
+                            )
+                        }
+                    }
                 )
+            } finally {
+                if (pullToRefresh && isActive) onIsRefreshingChanged(false)
             }
         }
     }
 
     protected fun fetchNext() {
-        scope.launch {
+        if (loadJob?.isActive == true) return
+        val page = extra?.takeUnless { it.isLast } ?: return
+        if (page.offset.isEmpty()) return
+        loadJob = scope.launch {
             settingsRepository.getAccessToken() ?: unauthorizedError()
-            fetchData(extra?.offset)
+            onNewItems(viewStateItems.plusItem(FeedPostItem.LoadingItem), page)
+            val response = fetch(page.offset)
+            ensureActive()
+            response.fold(
+                onSuccess = { data ->
+                    val items =
+                        viewStateItems.plusItems(data.items.map { FeedPostItem.PostItem(it) })
+                    onNewItems(items, data.extra)
+                    onProgressStateChanged(ProgressState.Loaded)
+                },
+                onFailure = {
+                    val error = FeedPostItem.ErrorItem(it.messageOrThrow() ?: "Ошибка загрузки")
+                    onNewItems(viewStateItems.plusItem(error), page)
+                }
+            )
         }
     }
 
@@ -141,20 +149,7 @@ abstract class PostsFeedComponent<State : Any, Action>(
     open fun onPullToRefresh() {
         scope.launch {
             settingsRepository.getAccessToken() ?: unauthorizedError()
-            onIsRefreshingChanged(true)
-            try {
-                val response = fetch(null)
-                if (response.isSuccess) {
-                    val data = response.getOrNull()
-                    val newItems = data?.items.orEmpty()
-                        .map { FeedPostItem.PostItem(it) }
-                        .toImmutableList()
-                    onNewItems(items = newItems, extra = data?.extra)
-                    onProgressStateChanged(ProgressState.Loaded)
-                }
-            } finally {
-                onIsRefreshingChanged(false)
-            }
+            fetchData(pullToRefresh = true)
         }
     }
 
@@ -229,7 +224,7 @@ abstract class PostsFeedComponent<State : Any, Action>(
             if (item is FeedPostItem.PostItem && item.post.poll?.id == newPoll.id)
                 item.copy(post = item.post.copy(poll = newPoll))
             else item
-        }.toImmutableList())
+        }.toImmutableList(), extra)
     }
 
     companion object {
