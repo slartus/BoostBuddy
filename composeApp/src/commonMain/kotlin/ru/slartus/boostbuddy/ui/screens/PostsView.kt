@@ -20,9 +20,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -161,14 +164,28 @@ internal fun PostView(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (showBlogInfo) {
-            BlogInfo(post.user, onBlogClick)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (showBlogInfo) {
+                    BlogInfo(post.user, onBlogClick)
+                }
+                if (post.title.isNotEmpty()) {
+                    TitleView(post.title)
+                }
+                DateTimeView(post.publishedAtString, post.isPinned)
+            }
+            if (!post.hasAccess) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = "Пост закрыт",
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        if (post.title.isNotEmpty()) {
-            TitleView(post.title)
-        }
-
-        DateTimeView(post.publishedAtString)
         VerticalSpacer(16.dp)
 
         if (post.hasAccess || post.teaser.isEmpty()) {
@@ -187,6 +204,23 @@ internal fun PostView(
             ) {
                 post.teaser.forEach { postData ->
                     ContentView(post.signedQuery, postData, onVideoClick)
+                }
+            }
+        }
+
+        if (!post.hasAccess) {
+            post.subscriptionLevelName?.let { name ->
+                VerticalSpacer(8.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = "Нужен уровень: $name",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
@@ -222,14 +256,28 @@ internal fun PostView(
 }
 
 @Composable
-private fun DateTimeView(createdAt: String) {
+private fun DateTimeView(publishedAt: String, isPinned: Boolean) {
     FocusableBox {
-        Text(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            text = createdAt,
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.titleSmall
-        )
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier.weight(1f, fill = false),
+                text = publishedAt,
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (isPinned) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = "Закреплённый пост",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+            }
+        }
     }
 }
 

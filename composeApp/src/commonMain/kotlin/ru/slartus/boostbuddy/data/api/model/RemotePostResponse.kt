@@ -24,8 +24,13 @@ internal data class RemotePostResponse(
         val count: PostCount? = null,
         val poll: Poll? = null,
         val hasAccess: Boolean? = null,
-        val publishTime: Long? = null
+        val publishTime: Long? = null,
+        val subscriptionLevel: SubscriptionLevel? = null,
+        val isPinned: Boolean? = null,
     )
+
+    @Serializable
+    data class SubscriptionLevel(val name: String? = null)
 
     @Serializable
     data class PostCount(

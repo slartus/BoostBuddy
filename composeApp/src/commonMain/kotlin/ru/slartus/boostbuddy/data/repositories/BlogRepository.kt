@@ -119,7 +119,9 @@ internal fun RemotePostResponse.Post.mapToPostOrNull(): Post? {
         count = PostCount(likes = count?.likes ?: 0, comments = count?.comments ?: 0),
         poll = poll?.mapToPostPollOrNull(),
         hasAccess = hasAccess ?: true,
-        publishedAt = publishTime?.takeIf { it > 0 } ?: createdAt
+        publishedAt = publishTime?.takeIf { it > 0 } ?: createdAt,
+        subscriptionLevelName = subscriptionLevel?.name?.trim()?.takeIf { it.isNotEmpty() },
+        isPinned = isPinned == true,
     )
 }
 

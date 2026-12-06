@@ -32,7 +32,9 @@ data class Post(
     val count: PostCount,
     val poll: Poll?,
     val hasAccess: Boolean,
-    val publishedAt: Long = createdAt
+    val publishedAt: Long = createdAt,
+    val subscriptionLevelName: String? = null,
+    val isPinned: Boolean = false,
 ) {
     val publishedAtString: String get() = dateTimeFromUnix(publishedAt).toHumanString()
 }
