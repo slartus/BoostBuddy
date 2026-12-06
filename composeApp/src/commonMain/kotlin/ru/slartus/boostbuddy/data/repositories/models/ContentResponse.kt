@@ -59,7 +59,10 @@ private val playerUrlsComparator = object : Comparator<PlayerUrl> {
         sortedQualities.indexOf(a.quality).compareTo(sortedQualities.indexOf(b.quality))
 }
 
-internal fun ContentResponse.mapToContentOrNull(): Content? {
+internal fun ContentResponse.mapToContent(): Content =
+    parseContentOrNull() ?: Content.Unknown(type)
+
+private fun ContentResponse.parseContentOrNull(): Content? {
     return when (type) {
         "ok_video" -> Content.OkVideo(
             id = id ?: return null,
@@ -121,8 +124,8 @@ internal fun ContentResponse.mapToContentOrNull(): Content? {
 
         "audio_file" -> Content.AudioFile(
             title = title.orEmpty(),
-            url = url ?: return null,
-            duration = duration ?: return null,
+            url = url?.takeIf { it.isNotBlank() } ?: return null,
+            duration = duration?.takeIf { it > 0 },
         )
 
         "smile" -> Content.Smile(
@@ -138,7 +141,7 @@ internal fun ContentResponse.mapToContentOrNull(): Content? {
             size = size
         )
 
-        else -> Content.Unknown
+        else -> null
     }
 }
 

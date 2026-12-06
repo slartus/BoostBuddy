@@ -3,7 +3,7 @@ package ru.slartus.boostbuddy.data.repositories.comments.models
 import kotlinx.serialization.Serializable
 import ru.slartus.boostbuddy.data.repositories.models.ContentResponse
 import ru.slartus.boostbuddy.data.repositories.models.UserResponse
-import ru.slartus.boostbuddy.data.repositories.models.mapToContentOrNull
+import ru.slartus.boostbuddy.data.repositories.models.mapToContent
 import ru.slartus.boostbuddy.data.repositories.models.mapToUserOrNull
 import ru.slartus.boostbuddy.data.repositories.models.mergeText
 import ru.slartus.boostbuddy.utils.dateTimeFromUnix
@@ -42,7 +42,7 @@ internal fun CommentsResponse.Comment.mapToCommentOrNull(): Comment? {
         intId = intId ?: return null,
         author = author?.mapToUserOrNull() ?: return null,
         createdAt = createdAt?.let { dateTimeFromUnix(it) } ?: return null,
-        content = data?.mapNotNull { it.mapToContentOrNull() }.orEmpty().mergeText(),
+        content = data?.map { it.mapToContent() }.orEmpty().mergeText(),
         replyCount = replyCount ?: 0,
         replies = replies?.mapToComments() ?: Comments(emptyList(), false),
         replyToUser = replyToUser?.mapToUserOrNull()

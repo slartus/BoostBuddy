@@ -49,6 +49,7 @@ internal fun PostDataAudioFileView(
     val holder = Inject.instance<AudioPlayerHolder>()
     val platformConfiguration = LocalPlatformConfiguration.current
     val trackKey = postData.url
+    val duration = postData.duration?.takeIf { it > 0 }
     val playbackState by holder.state.collectAsState()
     val isCurrentTrack = playbackState.trackKey == trackKey
     val playerState: AudioPlayerState = if (isCurrentTrack) playbackState.state else AudioPlayerState.Idle
@@ -152,21 +153,24 @@ internal fun PostDataAudioFileView(
                 }
             }
             HorizontalSpacer(4.dp)
+            val elapsed = formatDuration(position.toInt())
             Text(
-                text = "${formatDuration(position.toInt())} / ${formatDuration(postData.duration.toInt())}",
+                text = duration?.let { "$elapsed / ${formatDuration(it.toInt())}" } ?: elapsed,
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelMedium
             )
-            HorizontalSpacer(4.dp)
-            Slider(
-                modifier = Modifier.fillMaxWidth(),
-                value = position,
-                valueRange = 0f..postData.duration.toFloat(),
-                onValueChange = {
-                    if (isCurrentTrack && (playerState.isPlaying || playerState is AudioPlayerState.Paused))
-                        holder.seekTo(trackKey, it.toInt())
-                }
-            )
+            if (duration != null) {
+                HorizontalSpacer(4.dp)
+                Slider(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = position,
+                    valueRange = 0f..duration.toFloat(),
+                    onValueChange = {
+                        if (isCurrentTrack && (playerState.isPlaying || playerState is AudioPlayerState.Paused))
+                            holder.seekTo(trackKey, it.toInt())
+                    }
+                )
+            }
         }
     }
 }

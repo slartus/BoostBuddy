@@ -7,7 +7,7 @@ import ru.slartus.boostbuddy.data.api.BoostyApi
 import ru.slartus.boostbuddy.data.api.model.RemoteVideoStreamResponse
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.LiveStream
-import ru.slartus.boostbuddy.data.repositories.models.mapToContentOrNull
+import ru.slartus.boostbuddy.data.repositories.models.mapToContent
 import ru.slartus.boostbuddy.utils.fetchOrError
 
 internal class StreamRepository(
@@ -50,7 +50,7 @@ private fun RemoteVideoStreamResponse.toLiveStream(blogUrl: String): LiveStream?
     }
     val video = data?.firstNotNullOfOrNull { content ->
         if (content.type != "ok_stream" && content.type != "ok_video") return@firstNotNullOfOrNull null
-        content.mapToContentOrNull() as? Content.OkVideo
+        content.mapToContent() as? Content.OkVideo
     }?.let { okVideo ->
         if (okVideo.previewUrl.isBlank() && coverImageUrl != null) {
             okVideo.copy(previewUrl = coverImageUrl)

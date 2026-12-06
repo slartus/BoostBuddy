@@ -14,7 +14,7 @@ import ru.slartus.boostbuddy.data.repositories.models.PollOption
 import ru.slartus.boostbuddy.data.repositories.models.Post
 import ru.slartus.boostbuddy.data.repositories.models.PostCount
 import ru.slartus.boostbuddy.data.repositories.models.Posts
-import ru.slartus.boostbuddy.data.repositories.models.mapToContentOrNull
+import ru.slartus.boostbuddy.data.repositories.models.mapToContent
 import ru.slartus.boostbuddy.data.repositories.models.mapToUserOrNull
 import ru.slartus.boostbuddy.data.repositories.models.mergeText
 import ru.slartus.boostbuddy.utils.fetchOrError
@@ -113,8 +113,8 @@ internal fun RemotePostResponse.Post.mapToPostOrNull(): Post? {
         signedQuery = signedQuery.orEmpty(),
         intId = intId ?: return null,
         title = title.orEmpty(),
-        data = data?.mapNotNull { it.mapToContentOrNull() }.orEmpty().mergeText(),
-        teaser = teaser?.mapNotNull { it.mapToContentOrNull() }.orEmpty().mergeText(),
+        data = data?.map { it.mapToContent() }.orEmpty().mergeText(),
+        teaser = teaser?.map { it.mapToContent() }.orEmpty().mergeText(),
         user = user?.mapToUserOrNull() ?: return null,
         count = PostCount(likes = count?.likes ?: 0, comments = count?.comments ?: 0),
         poll = poll?.mapToPostPollOrNull(),

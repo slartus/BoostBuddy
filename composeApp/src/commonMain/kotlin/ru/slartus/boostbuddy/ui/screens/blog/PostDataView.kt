@@ -66,10 +66,10 @@ internal fun ContentView(
         }
     }
     when (postData) {
-        is Content.Link,
-        is Content.Text,
-        is Content.Smile,
-        Content.Unknown -> FocusableBox { PostDataUnknownView() }
+        is Content.Link -> FocusableBox { PostDataUnknownView("link") }
+        is Content.Text -> FocusableBox { PostDataUnknownView("text") }
+        is Content.Smile -> FocusableBox { PostDataUnknownView("smile") }
+        is Content.Unknown -> FocusableBox { PostDataUnknownView(postData.sourceType) }
 
         is Content.OkVideo -> FocusableBox { PostDataOkVideoView(postData, onVideoClick) }
         is Content.Image -> FocusableBox { PostDataImageView(postData) }
@@ -120,10 +120,11 @@ private fun PostDataFileView(
 }
 
 @Composable
-private fun PostDataUnknownView() {
+private fun PostDataUnknownView(type: String?) {
+    val label = type?.takeIf { it.isNotBlank() }?.let { "UNKNOWN_CONTENT ($it)" } ?: "UNKNOWN_CONTENT"
     Text(
         modifier = Modifier.fillMaxWidth(),
-        text = "UNKNOWN_CONTENT",
+        text = label,
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyMedium
     )

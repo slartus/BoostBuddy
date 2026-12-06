@@ -181,7 +181,7 @@ internal fun PostView(
             }
         }
 
-        if (!post.hasAccess || post.data.isEmpty()) {
+        if (!post.hasAccess || post.data.all { it is Content.Unknown }) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

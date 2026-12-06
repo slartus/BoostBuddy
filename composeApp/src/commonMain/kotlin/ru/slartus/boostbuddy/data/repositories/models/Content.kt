@@ -63,7 +63,7 @@ sealed class Content {
     data class AudioFile(
         val title: String,
         val url: String,
-        val duration: Long
+        val duration: Long? = null
     ) : Content()
 
     @Serializable
@@ -81,5 +81,6 @@ sealed class Content {
         val size: Long?
     ) : Content()
 
-    data object Unknown : Content()
+    @Serializable
+    data class Unknown(val sourceType: String?) : Content()
 }
