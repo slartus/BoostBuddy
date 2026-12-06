@@ -2,6 +2,9 @@
 
 package ru.slartus.boostbuddy.data.repositories
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import ru.slartus.boostbuddy.components.filter.AccessType
 import ru.slartus.boostbuddy.components.filter.FeedOrder
 import ru.slartus.boostbuddy.components.filter.Filter
@@ -122,6 +125,10 @@ internal fun RemotePostResponse.Post.mapToPostOrNull(): Post? {
         publishedAt = publishTime?.takeIf { it > 0 } ?: createdAt,
         subscriptionLevelName = subscriptionLevel?.name?.trim()?.takeIf { it.isNotEmpty() },
         isPinned = isPinned == true,
+        tags = (tags as? JsonArray).orEmpty().mapNotNull { tag ->
+            val title = (tag as? JsonObject)?.get("title") as? JsonPrimitive
+            title?.takeIf { it.isString }?.content?.trim()?.takeIf(String::isNotEmpty)
+        },
     )
 }
 

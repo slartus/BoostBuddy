@@ -35,6 +35,7 @@ data class Post(
     val publishedAt: Long = createdAt,
     val subscriptionLevelName: String? = null,
     val isPinned: Boolean = false,
+    val tags: List<String> = emptyList(),
 ) {
     val publishedAtString: String get() = dateTimeFromUnix(publishedAt).toHumanString()
 }

@@ -2,6 +2,7 @@ package ru.slartus.boostbuddy.data.api.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import ru.slartus.boostbuddy.data.repositories.models.ContentResponse
 import ru.slartus.boostbuddy.data.repositories.models.UserResponse
 
@@ -27,6 +28,7 @@ internal data class RemotePostResponse(
         val publishTime: Long? = null,
         val subscriptionLevel: SubscriptionLevel? = null,
         val isPinned: Boolean? = null,
+        val tags: JsonElement? = null,
     )
 
     @Serializable
