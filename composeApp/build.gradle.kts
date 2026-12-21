@@ -87,6 +87,7 @@ kotlin {
             implementation(libs.exoplayer.hls)
             implementation(libs.exoplayer.rtsp)
             implementation(libs.exoplayer.smoothstreaming)
+            implementation(libs.media3.session)
             implementation(libs.android.splashscreen)
         }
 

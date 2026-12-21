@@ -87,22 +87,30 @@ internal fun VideoScreen(component: VideoComponent) {
         state.postData?.let { postData ->
             val qualityOptions = remember(postData) { postData.playerUrls.usableOptions() }
             val downloadOptions = remember(postData) { postData.playerUrls.downloadableOptions() }
-            VideoPlayer(
-                vid = postData.vid,
-                playerUrl = state.playerUrl,
-                title = postData.title,
-                postTitle = state.postTitle.orEmpty(),
-                position = postData.timeCodeMs,
-                playbackSpeed = state.playbackSpeed,
-                scaleMode = state.scaleMode,
-                isLive = state.isLive,
-                liveStartedAtSeconds = state.liveStartedAtSeconds,
-                retryToken = state.retryToken,
-                onVideoStateChange = component::onVideoStateChanged,
-                onContentPositionChange = component::onContentPositionChange,
-                onStopClick = component::onStopClicked,
-                onSettingsClick = component::onSettingsClicked,
-            )
+            // Wait for the setting: it decides which kind of player is created.
+            state.backgroundPlayback?.let { backgroundPlayback ->
+                VideoPlayer(
+                    vid = postData.vid,
+                    playerUrl = state.playerUrl,
+                    title = postData.title,
+                    postTitle = state.postTitle.orEmpty(),
+                    mediaTitle = state.mediaTitle ?: postData.title,
+                    mediaArtist = state.mediaArtist,
+                    artworkUrl = postData.previewUrl,
+                    position = postData.timeCodeMs,
+                    playbackSpeed = state.playbackSpeed,
+                    scaleMode = state.scaleMode,
+                    backgroundPlayback = backgroundPlayback,
+                    isLive = state.isLive,
+                    liveStartedAtSeconds = state.liveStartedAtSeconds,
+                    retryToken = state.retryToken,
+                    latestSource = { state.playerUrl to state.retryToken },
+                    onVideoStateChange = component::onVideoStateChanged,
+                    onContentPositionChange = component::onContentPositionChange,
+                    onStopClick = component::onStopClicked,
+                    onSettingsClick = component::onSettingsClicked,
+                )
+            }
 
             if (state.settingsSheetVisible) {
                 PlayerSettingsSheet(

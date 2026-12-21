@@ -16,6 +16,7 @@ import ru.slartus.boostbuddy.ui.common.CheckboxListItem
 import ru.slartus.boostbuddy.ui.common.IconTextListItem
 import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 import ru.slartus.boostbuddy.ui.theme.LocalThemeIsDark
+import ru.slartus.boostbuddy.utils.Platform
 
 @Composable
 internal fun SettingsScreen(component: SettingsComponent) {
@@ -31,6 +32,15 @@ internal fun SettingsScreen(component: SettingsComponent) {
                     component.onUseSystemPlayerClicked(newCheckedState)
                 }
             )
+            if (platformConfiguration.platform == Platform.Android) {
+                CheckboxListItem(
+                    text = "Фоновое воспроизведение видео",
+                    checked = state.appSettings.backgroundPlayback,
+                    onCheckedChange = { newCheckedState ->
+                        component.onBackgroundPlaybackClicked(newCheckedState)
+                    }
+                )
+            }
             IconTextListItem(
                 icon = Icons.Default.AttachMoney,
                 text = "Поддержать проект",
