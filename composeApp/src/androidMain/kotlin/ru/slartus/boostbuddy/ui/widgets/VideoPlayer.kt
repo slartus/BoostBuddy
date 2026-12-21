@@ -1,7 +1,10 @@
 package ru.slartus.boostbuddy.ui.widgets
 
-import android.annotation.SuppressLint
-import androidx.annotation.OptIn
+import android.content.ComponentName
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,43 +12,100 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.dash.DashMediaSource
-import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.LoadEventInfo
-import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import io.github.aakira.napier.Napier
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import ru.slartus.boostbuddy.components.video.VideoState
 import ru.slartus.boostbuddy.data.repositories.models.PlayerUrl
 import ru.slartus.boostbuddy.data.repositories.models.VideoQuality
 import ru.slartus.boostbuddy.data.repositories.models.VideoScaleMode
-import java.io.IOException
+import ru.slartus.boostbuddy.playback.PlaybackService
+import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 
 private const val SEEK_UPDATE_INTERVAL_MS = 1000L
 
 private class ReloadKeyHolder(var playerUrl: PlayerUrl, var retryToken: Int)
 
+private class MediaInfo(
+    val mediaId: String,
+    val title: String,
+    val artist: String?,
+    val artworkUrl: String?,
+)
+
 @Composable
 actual fun VideoPlayer(
     vid: String,
+    playerUrl: PlayerUrl,
+    title: String,
+    postTitle: String,
+    mediaTitle: String,
+    mediaArtist: String?,
+    artworkUrl: String?,
+    position: Long,
+    playbackSpeed: Float,
+    scaleMode: VideoScaleMode,
+    isLive: Boolean,
+    liveStartedAtSeconds: Long?,
+    retryToken: Int,
+    latestSource: () -> Pair<PlayerUrl, Int>,
+    onVideoStateChange: (VideoState) -> Unit,
+    onContentPositionChange: (Long) -> Unit,
+    onStopClick: () -> Unit,
+    onSettingsClick: (() -> Unit)?
+) {
+    val mediaController = rememberMediaController()
+    if (mediaController == null) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+        return
+    }
+    val mediaInfo = MediaInfo(
+        mediaId = vid,
+        title = mediaTitle.ifBlank { title },
+        artist = mediaArtist,
+        artworkUrl = artworkUrl,
+    )
+    VideoPlayerContent(
+        player = mediaController,
+        mediaInfo = mediaInfo,
+        playerUrl = playerUrl,
+        title = title,
+        postTitle = postTitle,
+        position = position,
+        playbackSpeed = playbackSpeed,
+        scaleMode = scaleMode,
+        isLive = isLive,
+        liveStartedAtSeconds = liveStartedAtSeconds,
+        retryToken = retryToken,
+        latestSource = latestSource,
+        onVideoStateChange = onVideoStateChange,
+        onContentPositionChange = onContentPositionChange,
+        onStopClick = onStopClick,
+        onSettingsClick = onSettingsClick,
+    )
+}
+
+@Composable
+private fun VideoPlayerContent(
+    player: Player,
+    mediaInfo: MediaInfo,
     playerUrl: PlayerUrl,
     title: String,
     postTitle: String,
@@ -55,6 +115,7 @@ actual fun VideoPlayer(
     isLive: Boolean,
     liveStartedAtSeconds: Long?,
     retryToken: Int,
+    latestSource: () -> Pair<PlayerUrl, Int>,
     onVideoStateChange: (VideoState) -> Unit,
     onContentPositionChange: (Long) -> Unit,
     onStopClick: () -> Unit,
@@ -64,72 +125,105 @@ actual fun VideoPlayer(
 
     var isEnded by remember { mutableStateOf(false) }
 
-    val exoPlayer = rememberPlayer(
-        onVideoStateChange = { state ->
-            onVideoStateChange(state)
-            isEnded = state == VideoState.Ended
-        },
-        onContentPositionChange = {
-            playingPosition = it
-            onContentPositionChange(it)
-        }
-    )
+    val currentOnVideoStateChange by rememberUpdatedState(onVideoStateChange)
+    val currentOnContentPositionChange by rememberUpdatedState(onContentPositionChange)
 
-    LaunchedEffect(exoPlayer) {
-        while (isActive) {
-            playingPosition = exoPlayer.contentPosition
-            delay(SEEK_UPDATE_INTERVAL_MS)
-        }
-    }
-
-    exoPlayer.observeLifeCycle()
-
-    DisposableEffect(exoPlayer) {
-        exoPlayer.apply {
-            setMediaSource(mediaId = vid, title = title, playerUrl = playerUrl)
-            if (isLive && position <= 0L) {
-                seekToDefaultPosition()
-            } else {
-                seekTo(position)
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                playingPosition = player.contentPosition
+                currentOnContentPositionChange(player.contentPosition)
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val state = when (playbackState) {
+                    Player.STATE_IDLE -> VideoState.Idle
+                    Player.STATE_BUFFERING -> VideoState.Buffering
+                    Player.STATE_READY -> VideoState.Ready
+                    Player.STATE_ENDED -> VideoState.Ended
+                    else -> return
+                }
+                currentOnVideoStateChange(state)
+                isEnded = state == VideoState.Ended
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                currentOnVideoStateChange(VideoState.Error)
+                isEnded = false
+            }
+        }
+        player.addListener(listener)
+        player.apply {
+            // The start position goes together with the item: a controller ignores a
+            // seek until the session reports the new item's commands.
+            setMediaItem(
+                buildMediaItem(mediaInfo, playerUrl),
+                if (isLive && position <= 0L) C.TIME_UNSET else position
+            )
             playWhenReady = true
             prepare()
         }
         onDispose {
-            exoPlayer.release()
+            player.removeListener(listener)
+            player.stop()
+            player.clearMediaItems()
+            player.setVideoTrackEnabled(true)
         }
     }
 
-    val lastReloadKey = remember(exoPlayer) { ReloadKeyHolder(playerUrl, retryToken) }
-    LaunchedEffect(exoPlayer, playerUrl, retryToken) {
-        if (playerUrl == lastReloadKey.playerUrl && retryToken == lastReloadKey.retryToken) {
-            return@LaunchedEffect
+    // Player events are not emitted while playback just progresses, so report the
+    // position every tick as well: TimeCodeManager debounces what is sent to Boosty.
+    // Otherwise a long session in background would not be saved.
+    LaunchedEffect(player) {
+        while (isActive) {
+            playingPosition = player.contentPosition
+            if (player.isPlaying) {
+                currentOnContentPositionChange(player.contentPosition)
+            }
+            delay(SEEK_UPDATE_INTERVAL_MS)
         }
-        lastReloadKey.playerUrl = playerUrl
-        lastReloadKey.retryToken = retryToken
-        val savedPosition = exoPlayer.currentPosition
-        val wasPlaying = exoPlayer.playWhenReady
-        exoPlayer.stop()
-        exoPlayer.clearMediaItems()
-        exoPlayer.setMediaSource(mediaId = vid, title = title, playerUrl = playerUrl)
-        if (isLive) {
-            exoPlayer.seekToDefaultPosition()
-        } else {
-            exoPlayer.seekTo(savedPosition)
-        }
-        exoPlayer.playWhenReady = wasPlaying
-        exoPlayer.prepare()
     }
 
-    LaunchedEffect(exoPlayer, playbackSpeed) {
-        exoPlayer.setPlaybackSpeed(playbackSpeed)
+    player.observeLifeCycle(
+        pauseInBackground = LocalPlatformConfiguration.current.platform.isTV
+    )
+
+    // Reload on a new URL (quality change, expired CDN URL recovery) is driven by
+    // snapshotFlow rather than recomposition: recomposition is paused while the
+    // activity is stopped, and recovery must also work during background playback.
+    val currentLatestSource by rememberUpdatedState(latestSource)
+    val currentMediaInfo by rememberUpdatedState(mediaInfo)
+    val currentIsLive by rememberUpdatedState(isLive)
+    val lastReloadKey = remember(player) { ReloadKeyHolder(playerUrl, retryToken) }
+    LaunchedEffect(player) {
+        snapshotFlow { currentLatestSource() }.collect { (newPlayerUrl, newRetryToken) ->
+            if (newPlayerUrl == lastReloadKey.playerUrl && newRetryToken == lastReloadKey.retryToken) {
+                return@collect
+            }
+            lastReloadKey.playerUrl = newPlayerUrl
+            lastReloadKey.retryToken = newRetryToken
+            val savedPosition = player.currentPosition
+            val wasPlaying = player.playWhenReady
+            player.stop()
+            player.clearMediaItems()
+            player.setMediaItem(
+                buildMediaItem(currentMediaInfo, newPlayerUrl),
+                if (currentIsLive) C.TIME_UNSET else savedPosition
+            )
+            player.playWhenReady = wasPlaying
+            player.prepare()
+        }
+    }
+
+    LaunchedEffect(player, playbackSpeed) {
+        player.setPlaybackSpeed(playbackSpeed)
     }
 
     val playbackMode = remember(isLive, liveStartedAtSeconds) {
         if (isLive) PlaybackMode.Live(liveStartedAtSeconds) else PlaybackMode.Vod
     }
     VideoPlayerChrome(
-        exoPlayer = exoPlayer,
+        exoPlayer = player,
         title = title,
         postTitle = postTitle,
         playingPosition = playingPosition,
@@ -141,50 +235,45 @@ actual fun VideoPlayer(
     )
 }
 
-@OptIn(UnstableApi::class)
-private fun ExoPlayer.setMediaSource(mediaId: String, title: String, playerUrl: PlayerUrl) {
-    when (playerUrl.quality) {
-        VideoQuality.HLS -> {
-            val dataSourceFactory: DataSource.Factory = loggingHttpFactory()
-            val hlsMediaSource = HlsMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(MediaItem.fromUri(playerUrl.url))
-            setMediaSource(hlsMediaSource)
+private fun buildMediaItem(mediaInfo: MediaInfo, playerUrl: PlayerUrl): MediaItem =
+    MediaItem.Builder()
+        .setUri(playerUrl.url)
+        .setMediaId(mediaInfo.mediaId)
+        .apply {
+            when (playerUrl.quality) {
+                VideoQuality.HLS -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                VideoQuality.DASH -> setMimeType(MimeTypes.APPLICATION_MPD)
+                else -> Unit
+            }
         }
-
-        VideoQuality.DASH -> {
-            val dataSourceFactory: DataSource.Factory = loggingHttpFactory()
-            val dashMediaSource = DashMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(MediaItem.fromUri(playerUrl.url))
-            setMediaSource(dashMediaSource)
-        }
-
-        else -> setMediaItem(
-            MediaItem.Builder()
-                .setUri(playerUrl.url)
-                .setMediaId(mediaId)
-                .setTag(playerUrl.url)
-                .setMediaMetadata(
-                    MediaMetadata.Builder().setDisplayTitle(title).build()
-                )
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(mediaInfo.title)
+                .setDisplayTitle(mediaInfo.title)
+                .setArtist(mediaInfo.artist?.takeIf { it.isNotBlank() })
+                .setArtworkUri(mediaInfo.artworkUrl?.takeIf { it.isNotBlank() }?.let(Uri::parse))
                 .build()
         )
-    }
-}
+        .build()
 
-@SuppressLint("ComposableNaming")
+/**
+ * On phones playback continues in background (owned by [PlaybackService]);
+ * the video track is disabled while the UI is not visible to save battery and traffic.
+ * On TV the previous behaviour is kept: playback pauses when the activity pauses.
+ */
 @Composable
-private fun ExoPlayer.observeLifeCycle() {
+private fun Player.observeLifeCycle(pauseInBackground: Boolean) {
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    DisposableEffect(this, lifecycleOwner) {
-        val observer = object : LifecycleEventObserver {
-            override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-                when (event) {
-                    Lifecycle.Event.ON_PAUSE,
-                    Lifecycle.Event.ON_STOP -> pause()
+    DisposableEffect(this, lifecycleOwner, pauseInBackground) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> if (pauseInBackground) pause()
+                Lifecycle.Event.ON_STOP ->
+                    if (pauseInBackground) pause() else setVideoTrackEnabled(false)
 
-                    else -> Unit
-                }
+                Lifecycle.Event.ON_START -> setVideoTrackEnabled(true)
+                else -> Unit
             }
         }
 
@@ -195,120 +284,46 @@ private fun ExoPlayer.observeLifeCycle() {
     }
 }
 
-@OptIn(UnstableApi::class)
+private fun Player.setVideoTrackEnabled(enabled: Boolean) {
+    if (!isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return
+    if (trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO) == !enabled) return
+    trackSelectionParameters = trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled)
+        .build()
+}
+
 @Composable
-private fun rememberPlayer(
-    onVideoStateChange: (VideoState) -> Unit,
-    onContentPositionChange: (Long) -> Unit,
-): ExoPlayer {
-    val context = LocalContext.current
-    return remember {
-        ExoPlayer.Builder(context)
-            .build().apply {
-                addListener(object : Player.Listener {
-                    override fun onEvents(player: Player, events: Player.Events) {
-                        super.onEvents(player, events)
-                        onContentPositionChange(player.contentPosition)
-                    }
-
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        super.onPlaybackStateChanged(playbackState)
-                        when (playbackState) {
-                            ExoPlayer.STATE_IDLE -> onVideoStateChange(VideoState.Idle)
-                            ExoPlayer.STATE_BUFFERING -> onVideoStateChange(VideoState.Buffering)
-                            ExoPlayer.STATE_READY -> onVideoStateChange(VideoState.Ready)
-                            ExoPlayer.STATE_ENDED -> onVideoStateChange(VideoState.Ended)
-                        }
-                    }
-
-                    override fun onPlayerError(error: PlaybackException) {
-                        super.onPlayerError(error)
-                        onVideoStateChange(VideoState.Error)
-                    }
-                })
-                addAnalyticsListener(LoadDiagnosticsListener)
-            }
-    }
-}
-
-@OptIn(UnstableApi::class)
-private object LoadDiagnosticsListener : AnalyticsListener {
-    override fun onLoadStarted(
-        eventTime: AnalyticsListener.EventTime,
-        loadEventInfo: LoadEventInfo,
-        mediaLoadData: MediaLoadData,
-        retryCount: Int
-    ) {
-        Napier.d(tag = LOG_TAG) {
-            "load start dataType=${mediaLoadData.dataType} retry=$retryCount uri=${loadEventInfo.uri}"
-        }
-    }
-
-    override fun onLoadError(
-        eventTime: AnalyticsListener.EventTime,
-        loadEventInfo: LoadEventInfo,
-        mediaLoadData: MediaLoadData,
-        error: IOException,
-        wasCanceled: Boolean
-    ) {
-        val httpEx = error as? HttpDataSource.InvalidResponseCodeException
-        Napier.e(tag = LOG_TAG) {
-            buildString {
-                append("load error dataType=").append(mediaLoadData.dataType)
-                append(" uri=").append(loadEventInfo.uri)
-                if (httpEx != null) {
-                    append(" status=").append(httpEx.responseCode)
-                    append(" headers=").append(httpEx.headerFields)
-                } else {
-                    append(" exception=").append(error.javaClass.simpleName)
-                    append(" msg=").append(error.message)
+private fun rememberMediaController(): MediaController? {
+    val context = LocalContext.current.applicationContext
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    DisposableEffect(context) {
+        val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, sessionToken).buildAsync()
+        var disposed = false
+        future.addListener(
+            {
+                if (!disposed && !future.isCancelled) {
+                    controller = runCatching { future.get() }.getOrNull()
                 }
-                append(" canceled=").append(wasCanceled)
-            }
+            },
+            ContextCompat.getMainExecutor(context)
+        )
+        onDispose {
+            disposed = true
+            controller = null
+            MediaController.releaseFuture(future)
+            PlaybackService.stop(context)
         }
     }
+    return controller
 }
 
-@OptIn(UnstableApi::class)
-private fun loggingHttpFactory(): DataSource.Factory {
-    val delegate = DefaultHttpDataSource.Factory()
-    return DataSource.Factory {
-        val source = delegate.createDataSource()
-        LoggingHttpDataSource(source)
-    }
-}
-
-@OptIn(UnstableApi::class)
-private class LoggingHttpDataSource(
-    private val delegate: HttpDataSource,
-) : HttpDataSource by delegate {
-    override fun open(dataSpec: DataSpec): Long {
-        Napier.d(tag = LOG_TAG) {
-            "http open uri=${dataSpec.uri} range=${dataSpec.position}-${dataSpec.length} reqHeaders=${dataSpec.httpRequestHeaders}"
-        }
-        return try {
-            val len = delegate.open(dataSpec)
-            Napier.d(tag = LOG_TAG) {
-                "http opened uri=${dataSpec.uri} contentLen=$len respHeaders=${delegate.responseHeaders}"
-            }
-            len
-        } catch (e: HttpDataSource.InvalidResponseCodeException) {
-            Napier.e(tag = LOG_TAG) {
-                "http fail uri=${dataSpec.uri} status=${e.responseCode} respHeaders=${e.headerFields}"
-            }
-            throw e
-        }
-    }
-}
-
-private const val LOG_TAG = "VideoPlayer"
-
-internal fun ExoPlayer.startPlayer() {
+internal fun Player.startPlayer() {
     playWhenReady = true
     play()
 }
 
-internal fun ExoPlayer.pausePlayer() {
+internal fun Player.pausePlayer() {
     playWhenReady = false
     pause()
 }

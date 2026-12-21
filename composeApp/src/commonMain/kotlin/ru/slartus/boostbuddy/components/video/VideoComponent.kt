@@ -23,6 +23,7 @@ import ru.slartus.boostbuddy.data.repositories.StreamRepository
 import ru.slartus.boostbuddy.data.repositories.VideoRepository
 import ru.slartus.boostbuddy.data.repositories.models.Content
 import ru.slartus.boostbuddy.data.repositories.models.PlayerUrl
+import ru.slartus.boostbuddy.data.repositories.models.Post
 import ru.slartus.boostbuddy.data.repositories.models.VideoScaleMode
 import ru.slartus.boostbuddy.utils.PlatformConfiguration
 
@@ -44,6 +45,8 @@ interface VideoComponent {
 data class VideoViewState(
     val postData: Content.OkVideo?,
     val postTitle: String? = null,
+    val mediaTitle: String? = null,
+    val mediaArtist: String? = null,
     val playerUrl: PlayerUrl,
     val loading: Boolean = true,
     val settingsSheetVisible: Boolean = false,
@@ -106,6 +109,7 @@ internal class VideoComponentImpl(
             viewState = viewState.copy(
                 postData = postData,
                 postTitle = postData.title,
+                mediaTitle = postData.title,
                 loading = false,
             )
             timeCodeManager.setContentId(postData.id)
@@ -330,6 +334,8 @@ internal class VideoComponentImpl(
             viewState = viewState.copy(
                 postData = refreshData,
                 postTitle = post?.title,
+                mediaTitle = mediaTitle(post, refreshData),
+                mediaArtist = post?.user?.name?.takeIf { it.isNotBlank() },
                 loading = false,
             )
         }
@@ -338,4 +344,21 @@ internal class VideoComponentImpl(
     private companion object {
         private const val LOADING_DEBOUNCE_MS = 500L
     }
+}
+
+private val VIDEO_FILE_EXTENSION =
+    Regex("""\.(mp4|m4v|mov|mkv|avi|webm|wmv|flv|3gp|ts|mpe?g)$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Title for the media notification. Uploaded videos are titled with their file name
+ * ("video.mp4"), so prefer the post title; when a post contains several videos, the
+ * file name (without extension) tells them apart.
+ */
+private fun mediaTitle(post: Post?, video: Content.OkVideo): String {
+    val originalTitle = video.title.trim()
+    val fileTitle = originalTitle.replace(VIDEO_FILE_EXTENSION, "").trim().ifEmpty { originalTitle }
+    val postTitle = post?.title?.trim().orEmpty()
+    if (postTitle.isEmpty()) return fileTitle
+    val videosInPost = post?.data?.count { it is Content.OkVideo } ?: 0
+    return if (videosInPost > 1 && fileTitle.isNotEmpty()) "$postTitle — $fileTitle" else postTitle
 }

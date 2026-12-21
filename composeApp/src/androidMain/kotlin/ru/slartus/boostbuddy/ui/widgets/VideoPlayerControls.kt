@@ -75,7 +75,7 @@ import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 import ru.slartus.boostbuddy.utils.Platform
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.CoroutineScope
@@ -135,7 +135,7 @@ private class JobHolder {
 @OptIn(UnstableApi::class)
 @Composable
 internal fun VideoPlayerChrome(
-    exoPlayer: ExoPlayer,
+    exoPlayer: Player,
     title: String,
     postTitle: String,
     playingPosition: Long,
