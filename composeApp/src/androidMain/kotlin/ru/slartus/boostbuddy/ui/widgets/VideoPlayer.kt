@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import ru.slartus.boostbuddy.data.repositories.models.PlayerUrl
 import ru.slartus.boostbuddy.data.repositories.models.VideoQuality
 import ru.slartus.boostbuddy.data.repositories.models.VideoScaleMode
 import ru.slartus.boostbuddy.playback.PlaybackService
+import ru.slartus.boostbuddy.playback.buildVideoPlayer
 import ru.slartus.boostbuddy.ui.common.LocalPlatformConfiguration
 
 private const val SEEK_UPDATE_INTERVAL_MS = 1000L
@@ -62,6 +64,7 @@ actual fun VideoPlayer(
     position: Long,
     playbackSpeed: Float,
     scaleMode: VideoScaleMode,
+    backgroundPlayback: Boolean,
     isLive: Boolean,
     liveStartedAtSeconds: Long?,
     retryToken: Int,
@@ -71,8 +74,12 @@ actual fun VideoPlayer(
     onStopClick: () -> Unit,
     onSettingsClick: (() -> Unit)?
 ) {
-    val mediaController = rememberMediaController()
-    if (mediaController == null) {
+    // The setting is fixed for the lifetime of the video screen in practice; if it ever
+    // changes, start over with the other kind of player.
+    val player = key(backgroundPlayback) {
+        if (backgroundPlayback) rememberMediaController() else rememberLocalPlayer()
+    }
+    if (player == null) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black))
         return
     }
@@ -83,7 +90,7 @@ actual fun VideoPlayer(
         artworkUrl = artworkUrl,
     )
     VideoPlayerContent(
-        player = mediaController,
+        player = player,
         mediaInfo = mediaInfo,
         playerUrl = playerUrl,
         title = title,
@@ -91,6 +98,7 @@ actual fun VideoPlayer(
         position = position,
         playbackSpeed = playbackSpeed,
         scaleMode = scaleMode,
+        backgroundPlayback = backgroundPlayback,
         isLive = isLive,
         liveStartedAtSeconds = liveStartedAtSeconds,
         retryToken = retryToken,
@@ -112,6 +120,7 @@ private fun VideoPlayerContent(
     position: Long,
     playbackSpeed: Float,
     scaleMode: VideoScaleMode,
+    backgroundPlayback: Boolean,
     isLive: Boolean,
     liveStartedAtSeconds: Long?,
     retryToken: Int,
@@ -185,7 +194,7 @@ private fun VideoPlayerContent(
     }
 
     player.observeLifeCycle(
-        pauseInBackground = LocalPlatformConfiguration.current.platform.isTV
+        pauseInBackground = !backgroundPlayback || LocalPlatformConfiguration.current.platform.isTV
     )
 
     // Reload on a new URL (quality change, expired CDN URL recovery) is driven by
@@ -257,9 +266,9 @@ private fun buildMediaItem(mediaInfo: MediaInfo, playerUrl: PlayerUrl): MediaIte
         .build()
 
 /**
- * On phones playback continues in background (owned by [PlaybackService]);
- * the video track is disabled while the UI is not visible to save battery and traffic.
- * On TV the previous behaviour is kept: playback pauses when the activity pauses.
+ * With background playback enabled (phones only) playback continues in background,
+ * owned by [PlaybackService]; the video track is disabled while the UI is not visible
+ * to save battery and traffic. Otherwise playback pauses with the activity, as before.
  */
 @Composable
 private fun Player.observeLifeCycle(pauseInBackground: Boolean) {
@@ -292,6 +301,21 @@ private fun Player.setVideoTrackEnabled(enabled: Boolean) {
         .build()
 }
 
+/**
+ * Without background playback the screen owns the player, as before: no media
+ * session, notification or foreground service.
+ */
+@Composable
+private fun rememberLocalPlayer(): Player {
+    val context = LocalContext.current.applicationContext
+    val player = remember { buildVideoPlayer(context) }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    return player
+}
+
+/** With background playback the player lives in [PlaybackService]. */
 @Composable
 private fun rememberMediaController(): MediaController? {
     val context = LocalContext.current.applicationContext

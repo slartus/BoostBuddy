@@ -64,6 +64,10 @@ internal class SettingsRepository(
             settings.getStringOrNullFlow(VIDEO_SCALE_MODE_KEY).map { it.toVideoScaleMode() }
         ) { appSettings, videoScaleMode ->
             appSettings.copy(videoScaleMode = videoScaleMode)
+        }.combine(
+            settings.getBooleanFlow(BACKGROUND_PLAYBACK_KEY, false)
+        ) { appSettings, backgroundPlayback ->
+            appSettings.copy(backgroundPlayback = backgroundPlayback)
         }
 
     suspend fun getSettings(): AppSettings = withContext(Dispatchers.IO) {
@@ -78,6 +82,7 @@ internal class SettingsRepository(
                 DEFAULT_PLAYBACK_SPEED
             ),
             videoScaleMode = settings.getStringOrNull(VIDEO_SCALE_MODE_KEY).toVideoScaleMode(),
+            backgroundPlayback = settings.getBoolean(BACKGROUND_PLAYBACK_KEY, false),
         )
     }
 
@@ -103,6 +108,10 @@ internal class SettingsRepository(
 
     suspend fun setVideoScaleMode(value: VideoScaleMode) = withContext(Dispatchers.IO) {
         putString(VIDEO_SCALE_MODE_KEY, value.name)
+    }
+
+    suspend fun setBackgroundPlayback(value: Boolean) = withContext(Dispatchers.IO) {
+        putBoolean(BACKGROUND_PLAYBACK_KEY, value)
     }
 
     suspend fun setDebugLog(value: Boolean) = withContext(Dispatchers.IO) {
@@ -402,6 +411,7 @@ internal class SettingsRepository(
         private const val PREFERRED_PLAYBACK_SPEED_KEY = "preferred_playback_speed"
         private const val DEFAULT_PLAYBACK_SPEED = 1f
         private const val VIDEO_SCALE_MODE_KEY = "video_scale_mode"
+        private const val BACKGROUND_PLAYBACK_KEY = "background_playback"
     }
 }
 
@@ -418,6 +428,7 @@ data class AppSettings(
     val preferredQuality: VideoQuality?,
     val preferredPlaybackSpeed: Float,
     val videoScaleMode: VideoScaleMode,
+    val backgroundPlayback: Boolean = false,
 ) {
     companion object {
         val Default: AppSettings = AppSettings(
@@ -427,6 +438,7 @@ data class AppSettings(
             preferredQuality = null,
             preferredPlaybackSpeed = 1f,
             videoScaleMode = VideoScaleMode.Default,
+            backgroundPlayback = false,
         )
     }
 }

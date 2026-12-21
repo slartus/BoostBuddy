@@ -17,8 +17,31 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
 /**
- * Owns the video player so playback survives the app going to background
- * (screen off, switching apps) and exposes it to the system media notification.
+ * Builds the video player; used by [PlaybackService] when background playback is
+ * enabled and directly by the video screen otherwise.
+ */
+@OptIn(UnstableApi::class)
+internal fun buildVideoPlayer(context: Context): ExoPlayer =
+    ExoPlayer.Builder(context)
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(DefaultDataSource.Factory(context, loggingHttpFactory()))
+        )
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            /* handleAudioFocus = */ true
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build()
+        .apply { addAnalyticsListener(LoadDiagnosticsListener) }
+
+/**
+ * Owns the video player when background playback is enabled, so playback survives
+ * the app going to background (screen off, switching apps) and exposes it to the
+ * system media notification.
  *
  * The video screen connects through a MediaController and calls [stop] when it
  * is closed; swiping the app away from recents stops playback as well.
@@ -26,24 +49,9 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
 
-    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, loggingHttpFactory()))
-            )
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .build(),
-                /* handleAudioFocus = */ true
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
-            .apply { addAnalyticsListener(LoadDiagnosticsListener) }
+        val player = buildVideoPlayer(this)
 
         val builder = MediaSession.Builder(this, LiveSeekRestrictingPlayer(player))
         launchIntent()?.let { launchIntent ->

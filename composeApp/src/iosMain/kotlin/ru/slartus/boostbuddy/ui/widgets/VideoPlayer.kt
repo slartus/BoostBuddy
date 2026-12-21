@@ -33,6 +33,7 @@ actual fun VideoPlayer(
     position: Long,
     playbackSpeed: Float,
     scaleMode: VideoScaleMode,
+    backgroundPlayback: Boolean,
     isLive: Boolean,
     liveStartedAtSeconds: Long?,
     retryToken: Int,

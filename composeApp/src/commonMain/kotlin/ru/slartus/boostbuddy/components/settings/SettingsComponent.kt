@@ -21,6 +21,7 @@ import ru.slartus.boostbuddy.utils.PlatformConfiguration
 interface SettingsComponent {
     val viewStates: Value<SettingsViewState>
     fun onUseSystemPlayerClicked(value: Boolean)
+    fun onBackgroundPlaybackClicked(value: Boolean)
     fun onDebugLogClicked(value: Boolean)
     fun onDonateClicked()
     fun onVersionClicked()
@@ -57,6 +58,12 @@ internal class SettingsComponentImpl(
     override fun onUseSystemPlayerClicked(value: Boolean) {
         scope.launch {
             settingsRepository.setUseSystemVideoPlayer(value)
+        }
+    }
+
+    override fun onBackgroundPlaybackClicked(value: Boolean) {
+        scope.launch {
+            settingsRepository.setBackgroundPlayback(value)
         }
     }
 

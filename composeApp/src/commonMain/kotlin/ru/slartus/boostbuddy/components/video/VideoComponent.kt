@@ -52,6 +52,8 @@ data class VideoViewState(
     val settingsSheetVisible: Boolean = false,
     val playbackSpeed: Float = 1f,
     val scaleMode: VideoScaleMode = VideoScaleMode.Default,
+    /** null until the setting is loaded; the player is not created before that. */
+    val backgroundPlayback: Boolean? = null,
     val isLive: Boolean = false,
     val liveStartedAtSeconds: Long? = null,
     val streamEnded: Boolean = false,
@@ -124,6 +126,18 @@ internal class VideoComponentImpl(
         }
         subscribePlaybackSpeed()
         subscribeScaleMode()
+        subscribeBackgroundPlayback()
+    }
+
+    private fun subscribeBackgroundPlayback() {
+        scope.launch {
+            settingsRepository.appSettingsFlow
+                .map { it.backgroundPlayback }
+                .distinctUntilChanged()
+                .collect { backgroundPlayback ->
+                    viewState = viewState.copy(backgroundPlayback = backgroundPlayback)
+                }
+        }
     }
 
     private fun subscribeScaleMode() {
